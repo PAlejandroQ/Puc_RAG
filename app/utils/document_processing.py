@@ -9,13 +9,15 @@ from pathlib import Path
 from typing import List
 
 import pandas as pd
-from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_core.documents import Document
 
-from app.config import (
-    DOCUMENT_PATH_PDF_1,
-    DOCUMENT_PATH_PDF_2,
+from utils.documents.IndexingConfig import IndexingConfig
+from utils.formatter.strings import safe_creation_date
+from utils.documents.Loader import Loader
+from config import (
+    DOCUMENTS_PATH,
     PDF_CHUNK_SIZE,
     PDF_CHUNK_OVERLAP,
     PDF_CHUNK_SEPARATORS
@@ -23,52 +25,73 @@ from app.config import (
 
 logger = logging.getLogger(__name__)
 
+def load_global_context_documents(config: IndexingConfig = IndexingConfig()) -> List[Document]:
+    all_docs = []
 
-def load_global_context_documents() -> List[Document]:
-    """
-    Carga y procesa la documentación PDF para el contexto global.
+    if not DOCUMENTS_PATH or not isinstance(DOCUMENTS_PATH, Path):
+        print(DOCUMENTS_PATH)
+        raise ValueError("Invalid DOCUMENTS_PATH")
 
-    Returns:
-        Lista de documentos chunked para indexar
-    """
-    documents = []
-
-    pdf_paths = [DOCUMENT_PATH_PDF_1, DOCUMENT_PATH_PDF_2]
+    pdf_paths = Path(DOCUMENTS_PATH).glob("*.pdf")
 
     for pdf_path in pdf_paths:
-        if Path(pdf_path).exists():
-            logger.info(f"Cargando documentación desde {pdf_path}...")
-            try:
-                loader = PyPDFLoader(pdf_path)
-                pdf_docs = loader.load()
+        try:
+            pro_doc = Loader(path=pdf_path)
+            all_docs.extend(pro_doc.load())
 
-                # Chunking apropiado para documentos técnicos largos
-                text_splitter = RecursiveCharacterTextSplitter(
-                    chunk_size=PDF_CHUNK_SIZE,  # Chunks más grandes para contexto técnico
-                    chunk_overlap=PDF_CHUNK_OVERLAP,
-                    separators=PDF_CHUNK_SEPARATORS
-                )
+        except Exception as e:
+            raise
+            logger.error(f"Error processing {pdf_path}: {e}")
 
-                chunks = text_splitter.split_documents(pdf_docs)
+    return all_docs
 
-                # Agregar metadata específica
-                for i, chunk in enumerate(chunks):
-                    chunk.metadata.update({
-                        "source": str(pdf_path),
-                        "chunk_id": i,
-                        "data_type": "technical_documentation",
-                        "document_type": "reservoir_engineering_manual"
-                    })
+# def load_global_context_documents() -> List[Document]:
+#     """
+#     Carga y procesa la documentación PDF para el contexto global.
 
-                documents.extend(chunks)
-                logger.info(f"Procesados {len(chunks)} chunks desde {pdf_path}")
+#     Returns:
+#         Lista de documentos chunked para indexar
+#     """
+#     documents = []
 
-            except Exception as e:
-                logger.error(f"Error cargando {pdf_path}: {e}")
-        else:
-            logger.warning(f"Documento no encontrado: {pdf_path}")
+#     if DOCUMENTS_PATH and isinstance(DOCUMENTS_PATH, str):
+#         logger.warning(f"The current DOCUMENTS_PATH value: {DOCUMENTS_PATH}")
+#         raise ValueError("The DOCUMENTS_PATH have a no valid format o value")
+    
+#     pdf_paths = Path(DOCUMENTS_PATH).glob("*.pdf")
 
-    return documents
+#     for pdf_path in pdf_paths:
+#         logger.info(f"Cargando documentación desde {pdf_path}...")
+#         try:
+#             loader = PyPDFLoader(pdf_path)
+#             pdf_docs = loader.load()
+
+#             # Chunking apropiado para documentos técnicos largos
+#             text_splitter = RecursiveCharacterTextSplitter(
+#                 chunk_size=PDF_CHUNK_SIZE,  # Chunks más grandes para contexto técnico
+#                 chunk_overlap=PDF_CHUNK_OVERLAP,
+#                 separators=PDF_CHUNK_SEPARATORS
+#             )
+
+#             chunks = text_splitter.split_documents(pdf_docs)
+
+#             # Agregar metadata específica
+#             for i, chunk in enumerate(chunks):
+#                 chunk.metadata.update({
+#                     "source": str(pdf_path),
+#                     "chunk_id": i,
+#                     "data_type": "technical_documentation",
+#                     "document_type": "reservoir_engineering_manual",
+#                     "creationdate": safe_creation_date(chunk.metadata)
+#                 })
+#                 chunk.metadata.pop("moddate", None)
+
+#             documents.extend(chunks)
+#             logger.info(f"Procesados {len(chunks)} chunks desde {pdf_path}")
+
+#         except Exception as e:
+#             logger.error(f"Error cargando {pdf_path}: {e}")
+#     return documents
 
 
 def load_general_context_from_file(file_path: str) -> List[Document]:

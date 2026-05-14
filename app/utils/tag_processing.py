@@ -9,14 +9,12 @@ import logging
 from typing import List, Dict, Any, Optional
 
 import pandas as pd
-from langchain.prompts import PromptTemplate
-from langchain_core.documents import Document
-from langchain.prompts import PromptTemplate
+from langchain_core.prompts import PromptTemplate
 from langchain_core.documents import Document
 
-from app.config import DOCUMENT_PATH_TAGS_CSV
-from app.services.embeddings_service import embeddings_service
-from app.models import TagComponents
+from config import DOCUMENT_PATH_TAGS_CSV
+from services.embeddings_service import embeddings_service
+from models import TagComponents
 
 logger = logging.getLogger(__name__)
 

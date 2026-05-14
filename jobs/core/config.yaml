@@ -1,0 +1,24 @@
+service:
+  name: ollama_rag
+
+  template:
+    name: ollama_service.srm.j2
+
+    variables:
+      job_name: rag-ollama-job
+      slurm_partition: gpu
+      cpu: 12
+      memory: 7000
+      n_gpu: 1
+      loaded_models: 2
+      mode: oversubscribe
+      port: 21392
+
+  deployment:
+    node: gpunode-1-0
+
+    ports:
+      local: 11434
+
+    output:
+      path: output/test_autodeploy

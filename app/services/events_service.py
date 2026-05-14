@@ -9,13 +9,13 @@ import logging
 from datetime import datetime, timedelta
 from typing import List
 
-from app.config import (
+from config import (
     AVAILABLE_TAGS,
     EVENT_TYPES,
     EVENT_SEVERITIES,
     EVENT_SEVERITY_WEIGHTS
 )
-from app.models import EventInfo
+from models import EventInfo
 
 logger = logging.getLogger(__name__)
 

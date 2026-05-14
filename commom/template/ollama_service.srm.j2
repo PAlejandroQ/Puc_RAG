@@ -1,0 +1,77 @@
+#!/bin/bash
+#SBATCH --nodes=1
+#SBATCH --partition={{ slurm_partition }}
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task={{ cpu }}
+#SBATCH --mem={{ memory }}
+#SBATCH --gres=gpu:{{ n_gpu }}
+#SBATCH --{{ mode }}
+#SBATCH --ntasks-per-node=1
+#SBATCH -J {{ job_name }}
+#SBATCH --output=logs-{{ job_name }}-%j.out
+#SBATCH --error=logs-{{ job_name }}-%j.err
+
+# --- Configuración de Paths ---
+IMAGE_PATH=/share_beta/FieldLabel/SLURM/ollama.sif
+OLLAMA_DATA_PATH=/share_beta/FieldLabel/SLURM/ollama_data 
+
+export SINGULARITYENV_OMP_NUM_THREADS={{ cpu }}
+export SINGULARITYENV_OLLAMA_NUM_PARALLEL=1
+export SINGULARITYENV_OLLAMA_MAX_LOADED_MODELS={{ loaded_models }}
+export SINGULARITYENV_OLLAMA_HOST=0.0.0.0:{{ port }}
+
+
+# --- CONFIGURACIÓN PARA EVITAR READ-ONLY SYSTEM ---
+# 1. Definimos un HOME temporal en el espacio de usuario (donde SÍ tienes permiso de escritura)
+# export USER_HOME_DIR=$SLURM_SUBMIT_DIR/ollama_tmp_home
+# mkdir -p $USER_HOME_DIR
+# mkdir -p $OLLAMA_DATA_PATH
+
+# 2. Pasamos las variables de entorno directamente al contenedor
+# Esto le dice a Ollama: "No toques /share_beta, usa estas rutas"
+# export SINGULARITYENV_OLLAMA_MODELS=$OLLAMA_DATA_PATH
+# export SINGULARITYENV_HOME=/tmp/ollama_user
+# export SINGULARITYENV_OLLAMA_HOST=0.0.0.0:{{ port }}
+
+cd $SLURM_SUBMIT_DIR
+
+echo "## Iniciando Ollama en $(hostname) ##"
+
+# ----------------------------------------------------
+# Ejecución con Binds específicos y aislamiento
+# ----------------------------------------------------
+# -B $OLLAMA_DATA_PATH:/root/.ollama  -> Redirige la carpeta de modelos
+# -B $USER_HOME_DIR:/tmp/ollama_user -> Da un espacio de escritura para config
+# --containall -> Aísla el contenedor para que no vea /share_beta si no lo necesita
+
+# singularity exec --nv \
+#     --containall \
+#     -B /tmp:/tmp \
+#     -B /dev:/dev \
+#     -B /proc:/proc \
+#     -B $OLLAMA_DATA_PATH:/root/.ollama \
+#     -B $USER_HOME_DIR:/tmp/ollama_user \
+#     $IMAGE_PATH ollama serve &
+
+singularity exec --nv \
+    -B $OLLAMA_DATA_PATH:/root/.ollama \
+    $IMAGE_PATH \
+    ollama serve \
+    > ollama.log 2>&1 &
+
+OLLAMA_PID=$!
+echo "PID de Ollama: $OLLAMA_PID"
+
+# Esperar a que el servidor responda
+echo "Esperando a que el servidor este listo..."
+for i in {1..20}; do
+    if curl -s localhost:{{ port }} > /dev/null; then
+        echo -e "\n--- Servidor Ollama ONLINE ---"
+        break
+    fi
+    echo "Intento $i: Esperando..."
+    sleep 5
+done
+
+# Mantener el proceso vivo
+wait

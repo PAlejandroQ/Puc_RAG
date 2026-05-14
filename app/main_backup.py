@@ -14,11 +14,11 @@ import random
 
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel
-from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.embeddings import OllamaEmbeddings
 from langchain_community.llms import Ollama
 from langchain_community.document_loaders import PyPDFLoader
-from langchain.prompts import PromptTemplate
+from langchain_core.prompts import PromptTemplate
 from langchain.chains import RetrievalQA
 from langchain_elasticsearch import ElasticsearchStore
 from langchain_core.documents import Document
@@ -661,6 +661,10 @@ def initialize_tags_vector_store() -> ElasticsearchStore:
         else:
             logger.info(f"Índice de tags '{INDEX_NAME_TAGS}' no encontrado. Creando nuevo...")
 
+            from pathlib import Path
+            root = Path(".")
+            for path in root.rglob("*"):
+                print(path)
             if not Path(DOCUMENT_PATH_TAGS_CSV).exists():
                 raise FileNotFoundError(f"CSV de tags no encontrado: {DOCUMENT_PATH_TAGS_CSV}")
 

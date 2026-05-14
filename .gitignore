@@ -6,3 +6,5 @@
 *.parquet
 Contexto-RAG/*
 *.http
+source
+output/

@@ -18,6 +18,7 @@ from pathlib import Path
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "deepseek-r1:14b")  # Modelo principal para razonamiento
 OLLAMA_EMBEDDING_MODEL = os.getenv("OLLAMA_EMBEDDING_MODEL", "nomic-embed-text")  # Modelo para embeddings
+OLLAMA_SEMANTIC_CHUNKING_MODEL = os.getenv("OLLAMA_SEMANTIC_CHUNKING_MODEL", "nomic-embed-text")  # Modelo para embedding
 ELASTICSEARCH_URL = os.getenv("ELASTICSEARCH_URL", "http://localhost:9200")
 
 # =============================================================================
@@ -29,9 +30,8 @@ APP_DIR = Path(__file__).parent
 PROJECT_ROOT = APP_DIR.parent
 
 # Documentos y datos
-DOCUMENT_PATH_PDF_1 = APP_DIR / "pdf" / "PE-3UTE-03318.pdf"  # Documentación técnica 1
-DOCUMENT_PATH_PDF_2 = APP_DIR / "pdf" / "PE-3UTE-03319.pdf"  # Documentación técnica 2
-DOCUMENT_PATH_TAGS_CSV = APP_DIR / "csv" / "Tags_grupamento.csv"  # Tags para indexar
+DOCUMENTS_PATH = APP_DIR / "source" / "documents" / 'pdf' # folder with all documents
+DOCUMENT_PATH_TAGS_CSV = APP_DIR / "source" / "internal" / 'Tags_grupamento.csv'
 
 # =============================================================================
 # ELASTICSEARCH INDICES CONFIGURATION
@@ -47,10 +47,19 @@ INDEX_NAME_GLOBAL_CONTEXT = "global_context_index"  # Índice para documentació
 # Parámetros del LLM
 LLM_TEMPERATURE = 0.1  # Bajo para razonamiento consistente
 
+# Paramétros de proceso de indexacion:
+SEMANTIC_INDEX = True
 # Parámetros de chunking
-PDF_CHUNK_SIZE = 1500  # Chunks más grandes para contexto técnico
-PDF_CHUNK_OVERLAP = 200
+PDF_CHUNK_SIZE = 1200  # Chunks más grandes para contexto técnico
+PDF_CHUNK_OVERLAP = 100
 PDF_CHUNK_SEPARATORS = ["\n\n", "\n", ". ", " ", ""]
+
+# Parámetros de chunking semántico
+PDF_BREAKPOINT_P_THRESHOLD = 95
+PDF_BUFFER_SIZE = 1
+
+# Parámetros de post-procesado
+PDF_MIN_CHUNK_SIZE = 200
 
 # =============================================================================
 # API ENDPOINTS CONFIGURATION

@@ -6,10 +6,12 @@ Handles creation and management of embedding models and LLMs using Ollama.
 
 import logging
 from langchain_community.embeddings import OllamaEmbeddings
+# from llama_index.embeddings.ollama import OllamaEmbedding
 from langchain_community.llms import Ollama
-from app.config import (
+from config import (
     OLLAMA_BASE_URL,
     OLLAMA_MODEL,
+    OLLAMA_SEMANTIC_CHUNKING_MODEL,
     OLLAMA_EMBEDDING_MODEL,
     LLM_TEMPERATURE
 )
@@ -21,8 +23,19 @@ class EmbeddingsService:
     """Servicio para gestión de modelos de embeddings y LLM"""
 
     def __init__(self):
+        self._semantic_chunking_model = None
         self._embeddings_model = None
         self._llm_model = None
+
+    def get_semantic_chunking_model(self) -> OllamaEmbeddings:
+        """Crear o retornar modelo a usar para Semantic Chunking con configuración específica"""
+        if self._semantic_chunking_model is None:
+            self._semantic_chunking_model = OllamaEmbeddings(
+                model=OLLAMA_SEMANTIC_CHUNKING_MODEL,
+                base_url=OLLAMA_BASE_URL
+            )
+            logger.info(f"Modelo de embeddings para Semantic Chunking inicializado: {OLLAMA_SEMANTIC_CHUNKING_MODEL}")
+        return self._semantic_chunking_model
 
     def get_embeddings_model(self) -> OllamaEmbeddings:
         """Crear o retornar modelo de embeddings con configuración específica"""

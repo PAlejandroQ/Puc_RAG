@@ -12,19 +12,17 @@ from langchain_elasticsearch import ElasticsearchStore
 from langchain_core.documents import Document
 from elasticsearch import Elasticsearch
 
-from app.config import (
+from config import (
     ELASTICSEARCH_URL,
     INDEX_NAME_TAGS,
     INDEX_NAME_GLOBAL_CONTEXT,
     DOCUMENT_PATH_TAGS_CSV,
-    DOCUMENT_PATH_PDF_1,
-    DOCUMENT_PATH_PDF_2,
     VECTOR_SEARCH_K,
     VECTOR_SEARCH_TYPE
 )
-from app.services.embeddings_service import embeddings_service
-from app.utils.tag_processing import ingest_tags_to_elasticsearch
-from app.utils.document_processing import load_global_context_documents
+from services.embeddings_service import embeddings_service
+from utils.tag_processing import ingest_tags_to_elasticsearch
+from utils.document_processing import load_global_context_documents
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +63,6 @@ class VectorStoreService:
                 )
             else:
                 logger.info(f"Índice de tags '{INDEX_NAME_TAGS}' no encontrado. Creando nuevo...")
-
                 if not Path(DOCUMENT_PATH_TAGS_CSV).exists():
                     raise FileNotFoundError(f"CSV de tags no encontrado: {DOCUMENT_PATH_TAGS_CSV}")
 
@@ -78,7 +75,11 @@ class VectorStoreService:
                         documents=tag_documents,
                         embedding=embeddings,
                         es_url=ELASTICSEARCH_URL,
-                        index_name=INDEX_NAME_TAGS
+                        index_name=INDEX_NAME_TAGS,
+                        bulk_kwargs={
+                            "chunk_size": 100, 
+                            "request_timeout": 60*10
+                        }
                     )
                     logger.info("Vector store de tags creado exitosamente")
                     return vector_store
@@ -115,7 +116,11 @@ class VectorStoreService:
                         documents=context_documents,
                         embedding=embeddings,
                         es_url=ELASTICSEARCH_URL,
-                        index_name=INDEX_NAME_GLOBAL_CONTEXT
+                        index_name=INDEX_NAME_GLOBAL_CONTEXT,
+                        bulk_kwargs={
+                            "chunk_size": 100, 
+                            "request_timeout": 60 * 10
+                        }
                     )
                     logger.info("Vector store de contexto global creado exitosamente")
                     return vector_store
@@ -149,14 +154,14 @@ class VectorStoreService:
         retriever = self.get_tags_vector_store().as_retriever(
             search_kwargs={"k": k, "search_type": search_type}
         )
-        return retriever.get_relevant_documents(query)
+        return retriever.invoke(query)
 
     def search_global_context(self, query: str, k: int = VECTOR_SEARCH_K, search_type: str = VECTOR_SEARCH_TYPE):
         """Buscar en el índice de contexto global"""
         retriever = self.get_global_context_vector_store().as_retriever(
             search_kwargs={"k": k, "search_type": search_type}
         )
-        return retriever.get_relevant_documents(query)
+        return retriever.invoke(query)
 
     def similarity_search_with_score(self, index_name: str, query: str, k: int = 1):
         """Búsqueda de similitud con score"""
@@ -175,6 +180,25 @@ class VectorStoreService:
         self._global_context_vector_store = None
         logger.info("Vector stores reiniciados")
 
+    def delete_es_indexs(self):
+        """
+        Elimina los índices de Elasticsearch para forzar reindexación.
+        """
+        try:
+            if self._es_client.indices.exists(index=INDEX_NAME_TAGS):
+                logger.info(f"Eliminando índice {INDEX_NAME_TAGS}...")
+                self._es_client.indices.delete(index=INDEX_NAME_TAGS)
+
+            if self._es_client.indices.exists(index=INDEX_NAME_GLOBAL_CONTEXT):
+                logger.info(f"Eliminando índice {INDEX_NAME_GLOBAL_CONTEXT}...")
+                self._es_client.indices.delete(index=INDEX_NAME_GLOBAL_CONTEXT)
+
+            self.reset_stores()
+            logger.info("Índices eliminados correctamente")
+
+        except Exception as e:
+            logger.error(f"Error eliminando índices: {e}")
+            raise
 
 # Instancia global del servicio
 vector_store_service = VectorStoreService()

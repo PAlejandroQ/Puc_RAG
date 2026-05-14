@@ -5,21 +5,22 @@ Arquitectura: Tags indexados localmente + API de Eventos + Contexto Global
 """
 
 import logging
+import time
 from datetime import datetime, timedelta
 from typing import List, Dict, Any
 
 from fastapi import FastAPI, HTTPException, Query
-from langchain.prompts import PromptTemplate
+from langchain_core.prompts import PromptTemplate
 
-from app.config import (
+from config import (
     API_HOST, API_PORT, API_TITLE, API_DESCRIPTION,
     INDEX_NAME_TAGS, INDEX_NAME_GLOBAL_CONTEXT,
     TIME_INDICATORS, MAX_EVENTS_FOR_QUERY, MAX_TAGS_RESULTS, MAX_RELATED_TAGS, MAX_GLOBAL_DOCS
 )
-from app.models import QueryRequest, QueryResponse, EventsResponse
-from app.services.embeddings_service import embeddings_service
-from app.services.vector_store_service import vector_store_service
-from app.services.events_service import events_service
+from models import QueryRequest, QueryResponse, EventsResponse
+from services.embeddings_service import embeddings_service
+from services.vector_store_service import vector_store_service
+from services.events_service import events_service
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -46,6 +47,9 @@ async def startup_event():
         # Inicializar modelo LLM
         llm_model = embeddings_service.get_llm_model()
         logger.info("Modelo LLM (DeepSeek-R1) inicializado")
+        
+        # vector_store_service.delete_es_indexs()
+        # logger.debug("Removing indexed documents to reprocessing")
 
         # Inicializar índices (esto puede tomar tiempo si no existen)
         vector_store_service.get_tags_vector_store()
@@ -288,10 +292,14 @@ Respuesta Final:
 
         # Generar respuesta final
         chain = cot_prompt | llm_model
+        start_time = time.perf_counter()
         final_answer = chain.invoke({
             "context": full_context,
             "question": request.question
         })
+        end_time = time.perf_counter()
+        elapsed = end_time - start_time
+        logger.info(f"Tiempo inferencia LLM: {elapsed:.2f} segundos")
 
         # Preparar documentos fuente para respuesta
         source_documents = []

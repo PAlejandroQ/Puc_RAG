@@ -1,12 +1,24 @@
 
 services:
-  ollama:
-    image: ollama/ollama:latest
+  # ollama:
+  #   image: ollama/ollama:latest
+  #   ports:
+  #     - "11434:11434"
+  #   volumes:
+  #     - ollama_models:/root/.ollama
+  #   restart: unless-stopped
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.12.0
+    container_name: kibana
     ports:
-      - "11434:11434"
+      - "5601:5601"
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
     volumes:
-      - ollama_models:/root/.ollama
-    restart: unless-stopped
+      - kibana_data:/usr/share/kibana/data
+    depends_on:
+      - elasticsearch
 
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.14.0
@@ -26,23 +38,25 @@ services:
     ports:
       - "8000:8000"
     depends_on:
-      - ollama
+      # - ollama
       - elasticsearch
     volumes:
-      - ./app:/app
-      # - ./app/csv:/app/csv
-      # - ./app/pdf:/app/pdf
+      - ./source:/app/source
+      # - ./app:/app
+    #   # - ./app/csv:/app/csv
+    #   # - ./app/pdf:/app/pdf
     environment:
       - ELASTICSEARCH_URL=http://elasticsearch:9200
-      - OLLAMA_BASE_URL=http://ollama:11434
-      - DOCUMENT_PATH_CSV=/app/csv/tags_MRO3.csv
-      - DOCUMENT_PATH_PDF=/app/pdf/Codigo_Civil_split.pdf
-      - INDEX_NAME_CSV=tags_mro3_index
-      - INDEX_NAME_PDF=codigo_civil_index
-      - DATA_SOURCE=CSV
+      - OLLAMA_BASE_URL=http://host.docker.internal:11434
+      # - DOCUMENT_PATH_CSV=/app/csv/tags_MRO3.csv
+      # - DOCUMENT_PATH_PDF=/app/pdf/Codigo_Civil_split.pdf
+      # - INDEX_NAME_CSV=tags_mro3_index
+      # - INDEX_NAME_PDF=codigo_civil_index
+      # - DATA_SOURCE=CSV
     entrypoint: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
     restart: unless-stopped
 
 volumes:
   ollama_models:
   elasticsearch_data:
+  kibana_data:
